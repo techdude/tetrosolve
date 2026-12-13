@@ -5,10 +5,11 @@ pub struct Polyomino {
     width: u8,
     height: u8,
     bitmask: u16,
+    rotations: Vec<Rotation>,
 }
 
 /// These are the only valid rotations for a polyomino.
-#[derive(Debug, Copy, Clone, Eq, PartialEq)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Hash)]
 pub enum Rotation {
     R0,
     R90,
@@ -43,7 +44,10 @@ impl Polyomino {
             return Err(ShapeError::InvalidBitmask);
         }
 
-        Ok(Self { width, height, bitmask })
+        // Builds a list of the unique rotations for this polyomino.
+        let unique_rotations = get_unique_rotations(width, height, bitmask);
+
+        Ok(Self { width, height, bitmask, rotations: unique_rotations })
     }
 
     /// Provides the number of rows in the polyomino following a specific rotation.
@@ -60,6 +64,11 @@ impl Polyomino {
             Rotation::R0 | Rotation::R180 => self.width,
             Rotation::R90 | Rotation::R270 => self.height,
         }
+    }
+
+    /// Returns an iterator over all the valid rotations for this polyomino.
+    pub fn rot_iter(&self) -> impl Iterator<Item = Rotation> + '_ {
+        self.rotations.iter().copied()
     }
 
     /// This builder function creates a vector of Polyominoes from a string representation of
@@ -170,13 +179,73 @@ impl fmt::Display for Polyomino {
     }
 }
 
+
+fn get_unique_rotations(width: u8, height: u8, bitmask: u16) -> Vec<Rotation> {
+    let mut unique_rotations = vec![Rotation::R0];
+
+    let r90_bitmask = rotate_bitmask(width, height, bitmask, Rotation::R90);
+    let r180_bitmask = rotate_bitmask(width, height, bitmask, Rotation::R180);
+    let r270_bitmask = rotate_bitmask(width, height, bitmask, Rotation::R270);
+
+    // Check if R0 and R180 are the same
+    if r180_bitmask != bitmask {
+        unique_rotations.push(Rotation::R180);
+    }
+
+    // If square, check if R90 is the same as R0 or R180
+    if width == height && r90_bitmask == bitmask {
+        // R90 is the same as R0 for square polyominoes, so don't add.
+    } else {
+        // R90 is unique, so add it.
+        unique_rotations.push(Rotation::R90);
+    }
+
+    // Check if R270 is unique compared to R90
+    if r270_bitmask != r90_bitmask {
+        unique_rotations.push(Rotation::R270);
+    }
+
+    unique_rotations
+}
+
+
+fn rotate_bitmask(width: u8, height: u8, bitmask: u16, rotation: Rotation) -> u16 {
+    let mut rotated_bitmask = 0;
+
+    let new_width = match rotation {
+        Rotation::R0 | Rotation::R180 => width,
+        Rotation::R90 | Rotation::R270 => height,
+    };
+
+    for row in 0..height {
+        for col in 0..width {
+            let index = (row * width + col) as usize;
+
+            if ((bitmask >> index) & 1) == 1 {
+                let (new_row, new_col) = match rotation {
+                    Rotation::R0 => (row, col),
+                    Rotation::R90 => ((width - 1) - col, row),
+                    Rotation::R180 => ((height - 1) - row, (width - 1) - col),
+                    Rotation::R270 => (col, (height - 1) - row),
+                };
+
+                let new_index = (new_row * new_width + new_col) as usize;
+                rotated_bitmask |= 1 << new_index;
+            }
+        }
+    }
+
+    rotated_bitmask
+}
+
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
     use super::*;
 
     #[test]
-    fn test_polyomino_creation() {
+    fn polyomino_creation() {
         let poly = Polyomino::try_from('T').unwrap();
         assert_eq!(poly.width, 3);
         assert_eq!(poly.height, 2);
@@ -184,7 +253,7 @@ mod tests {
     }
 
     #[test]
-    fn test_squares_r0() {
+    fn squares_r0() {
         let poly = Polyomino::try_from('L').unwrap();
         // Should have the coordinates of the L shape in R0:
         // L shape in R0:
@@ -197,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn test_squares_r90() {
+    fn squares_r90() {
         let poly = Polyomino::try_from('L').unwrap();
         // Should have the coordinates of the L shape in R90:
         // L shape in R90:
@@ -209,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn test_squares_r180() {
+    fn squares_r180() {
         let poly = Polyomino::try_from('L').unwrap();
         // Should have the coordinates of the L shape in R180:
         // L shape in R180:
@@ -222,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn test_squares_r270() {
+    fn squares_r270() {
         let poly = Polyomino::try_from('L').unwrap();
         // Should have the coordinates of the L shape in R270:
         // L shape in R270:
@@ -231,5 +300,53 @@ mod tests {
         let expected: HashSet<(u8, u8)> = vec![(0, 0), (0, 1), (0, 2), (1, 0)].into_iter().collect();
         let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R270).collect();
         assert_eq!(squares, expected);
+    }
+
+    #[test]
+    fn unique_rotations_o() {
+        let poly = Polyomino::try_from('O').unwrap();
+        let unique_rotations: HashSet<Rotation> = poly.rot_iter().collect();
+        let expected_rotations: HashSet<Rotation> = vec![Rotation::R0].into_iter().collect();
+        assert_eq!(unique_rotations, expected_rotations);
+    }
+
+    #[test]
+    fn unique_rotations_j() {
+        let poly = Polyomino::try_from('J').unwrap();
+        let unique_rotations: HashSet<Rotation> = poly.rot_iter().collect();
+        let expected_rotations: HashSet<Rotation> = vec![Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270].into_iter().collect();
+        assert_eq!(unique_rotations, expected_rotations);
+    }
+
+    #[test]
+    fn unique_rotations_l() {
+        let poly = Polyomino::try_from('L').unwrap();
+        let unique_rotations: HashSet<Rotation> = poly.rot_iter().collect();
+        let expected_rotations: HashSet<Rotation> = vec![Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270].into_iter().collect();
+        assert_eq!(unique_rotations, expected_rotations);
+    }
+
+    #[test]
+    fn unique_rotations_s() {
+        let poly = Polyomino::try_from('S').unwrap();
+        let unique_rotations: HashSet<Rotation> = poly.rot_iter().collect();
+        let expected_rotations: HashSet<Rotation> = vec![Rotation::R0, Rotation::R90].into_iter().collect();
+        assert_eq!(unique_rotations, expected_rotations);
+    }
+
+    #[test]
+    fn unique_rotations_z() {
+        let poly = Polyomino::try_from('Z').unwrap();
+        let unique_rotations: HashSet<Rotation> = poly.rot_iter().collect();
+        let expected_rotations: HashSet<Rotation> = vec![Rotation::R0, Rotation::R90].into_iter().collect();
+        assert_eq!(unique_rotations, expected_rotations);
+    }
+
+    #[test]
+    fn unique_rotations_t() {
+        let poly = Polyomino::try_from('T').unwrap();
+        let unique_rotations: HashSet<Rotation> = poly.rot_iter().collect();
+        let expected_rotations: HashSet<Rotation> = vec![Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270].into_iter().collect();
+        assert_eq!(unique_rotations, expected_rotations);
     }
 }

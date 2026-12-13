@@ -2,6 +2,36 @@ use tetrosolve::*;
 use Rotation::*;
 
 #[test]
+fn puzzle_o() {
+    let puzzle_rows = 2;
+    let puzzle_cols = 2;
+    let pieces = Polyomino::vec_from_str("O").unwrap();
+
+    let puzzle = Puzzle::new(puzzle_rows, puzzle_cols, &pieces).unwrap();
+
+    // Expected valid placement for the solution:
+    // ▦ ▦
+    // ▦ ▦
+    let possible_expected_placements = vec![
+        vec![
+            Placement { row: 0, col: 0, rotation: R0 },
+        ],
+    ];
+
+    stats::reset();
+    let solution = solve(&puzzle).unwrap();
+    let stats = stats::snapshot();
+
+    let sol_grid = solution_to_grid(&puzzle, &solution.placements).unwrap();
+    println!("Solution Grid:\n{}", sol_grid);
+    println!("{stats:?}");
+
+    assert!(possible_expected_placements.contains(&solution.placements), "Unexpected solution placements: {:?}", solution.placements);
+    assert_eq!(stats.can_place_piece_count, 1, "More checks than expected: {stats:?}");
+    assert_eq!(stats.grid_copy_count, 0, "More grid copies than expected: {stats:?}");
+}
+
+#[test]
 fn puzzle_ll() {
     let puzzle_rows = 2;
     let puzzle_cols = 4;
@@ -41,6 +71,45 @@ fn puzzle_ll() {
     assert!(stats.can_place_piece_count <= (MAX_ROTATIONS * MAX_POSITIONS).pow(PIECES), "More checks than expected: {stats:?}");
 }
 
+#[test]
+fn puzzle_oo() {
+    let puzzle_rows = 2;
+    let puzzle_cols = 4;
+    let pieces = Polyomino::vec_from_str("OO").unwrap();
+
+    let puzzle = Puzzle::new(puzzle_rows, puzzle_cols, &pieces).unwrap();
+
+    // Expected valid placement for the solution:
+    // ▦ ▦ ▤ ▤
+    // ▦ ▦ ▤ ▤
+    let possible_expected_placements = vec![
+        vec![
+            Placement { row: 0, col: 0, rotation: R0 },
+            Placement { row: 0, col: 2, rotation: R0 },
+        ],
+        vec![
+            Placement { row: 0, col: 2, rotation: R0 },
+            Placement { row: 0, col: 0, rotation: R0 },
+        ],
+    ];
+
+    stats::reset();
+    let solution = solve(&puzzle).unwrap();
+    let stats = stats::snapshot();
+
+    let sol_grid = solution_to_grid(&puzzle, &solution.placements).unwrap();
+    println!("Solution Grid:\n{}", sol_grid);
+
+    assert!(possible_expected_placements.contains(&solution.placements), "Unexpected solution placements: {:?}", solution.placements);
+
+    // Should only run 3 checks per piece at the most, and 1 rotation.
+    const MAX_ROTATIONS: u64 = 1;
+    const PIECES: u32 = 2;
+    const MAX_POSITIONS: u64 = 3;
+    println!("{stats:?}");
+    assert!(stats.can_place_piece_count <= (MAX_ROTATIONS * MAX_POSITIONS).pow(PIECES), "More checks than expected: {stats:?}");
+    assert_eq!(stats.grid_copy_count, 1, "More copies than expected: {stats:?}");
+}
 
 #[test]
 fn puzzle_tjt() {
@@ -55,7 +124,7 @@ fn puzzle_tjt() {
     // ▧ ▦ ◉ ◉
     // ▧ ▧ ▧ ◉
     let possible_expected_placements = vec![
-        // This solution list is not exhaustive. Add any other checked placements if needed.
+        // This solution list is not exhaustive. Add any other manually checked placements if needed.
         vec![
             Placement { row: 0, col: 0, rotation: R0 },
             Placement { row: 1, col: 0, rotation: R270 },
@@ -101,7 +170,7 @@ fn puzzle_jjo() {
     // ▧ ▧ ▦ ◉
     // ▧ ▧ ◉ ◉
     let possible_expected_placements = vec![
-        // This solution list is not exhaustive. Add any other checked placements if needed.
+        // This solution list is not exhaustive. Add any other manually checked placements if needed.
         vec![
             Placement { row: 0, col: 0, rotation: R90 },
             Placement { row: 0, col: 2, rotation: R0 },
@@ -145,7 +214,7 @@ fn puzzle_jzj() {
     // ▧ ▦ ▦ ◉
     // ▧ ▦ ◉ ◉
     let possible_expected_placements = vec![
-        // This solution list is not exhaustive. Add any other checked placements if needed.
+        // This solution list is not exhaustive. Add any other manually checked placements if needed.
         vec![
             Placement { row: 0, col: 0, rotation: R180 },
             Placement { row: 0, col: 1, rotation: R90 },
@@ -187,11 +256,22 @@ fn puzzle_l4_o_s4() {
     let puzzle = Puzzle::new(puzzle_rows, puzzle_cols, &pieces).unwrap();
 
     let possible_expected_placements = vec![
-        // This solution list is not exhaustive. Add any other checked placements if needed.
+        // This solution list is not exhaustive. Add any other manually checked placements if needed.
         vec![
             Placement { row: 3, col: 0, rotation: R0 },
             Placement { row: 4, col: 3, rotation: R90 },
             Placement { row: 0, col: 4, rotation: R180 },
+            Placement { row: 0, col: 0, rotation: R270 },
+            Placement { row: 2, col: 2, rotation: R0 },
+            Placement { row: 1, col: 0, rotation: R0 },
+            Placement { row: 3, col: 3, rotation: R0 },
+            Placement { row: 0, col: 3, rotation: R90 },
+            Placement { row: 3, col: 1, rotation: R90 }
+        ],
+        vec![
+            Placement { row: 3, col: 0, rotation: R0 },
+            Placement { row: 0, col: 4, rotation: R180 },
+            Placement { row: 4, col: 3, rotation: R90 },
             Placement { row: 0, col: 0, rotation: R270 },
             Placement { row: 2, col: 2, rotation: R0 },
             Placement { row: 1, col: 0, rotation: R0 },

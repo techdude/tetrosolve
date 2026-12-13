@@ -6,6 +6,7 @@ use std::cell::Cell;
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct SolveStats {
     pub can_place_piece_count: u64,
+    pub grid_copy_count: u64,
 }
 
 thread_local! {

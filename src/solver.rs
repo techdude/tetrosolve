@@ -27,6 +27,11 @@ pub struct Solution {
 /// let solution = solve(&puzzle);
 /// ```
 pub fn solve(puzzle: &Puzzle) -> Option<Solution> {
+    // Empty puzzle case: If there are no pieces, then the only solution is an empty placement list.
+    if puzzle.pieces().is_empty() {
+        return Some(Solution { placements: Vec::new() });
+    }
+
     let grid_state = Grid::new(puzzle.rows(), puzzle.cols(), false);
     match recursive_solve(&grid_state, &puzzle.pieces()) {
         Ok(Some(mut solution)) => {
@@ -55,14 +60,10 @@ pub fn solution_to_grid(puzzle: &Puzzle, placements: &[Placement]) -> Result<Gri
 /// (for efficiency when appending to the solution vector). The `solve()` caller must reverse the order
 /// before returning the solution to the user.
 fn recursive_solve(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> Result<Option<Vec<Placement>>, GridError> {
-    if pieces_remaining.is_empty() {
-        return Ok(Some(Vec::new()));
-    }
-
     let current_piece = &pieces_remaining[0];
     let remaining_pieces = &pieces_remaining[1..];
 
-    for rotation in [Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270] {
+    for rotation in current_piece.rot_iter() {
         // Compute more efficient bounds for the rows and columns we will check,
         // as the piece must be fully contained within the grid.
         let rot_rows = current_piece.rotated_rows(rotation);
@@ -77,10 +78,17 @@ fn recursive_solve(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> R
             for col in 0..=max_col {
                 let placement = Placement { row, col, rotation };
                 if can_place_piece(grid_state, current_piece, &placement) {
-                    let new_grid_state = place_piece(grid_state.clone(), current_piece, &placement, true)?;
-                    if let Some(mut solution) = recursive_solve(&new_grid_state, remaining_pieces)? {
-                        solution.push(placement);
-                        return Ok(Some(solution));
+                    if remaining_pieces.is_empty() {
+                        // Solution found! Return the placement of this final piece.
+                        return Ok(Some(vec![placement]));
+                    } else {
+                        // Save current grid with piece placed, and recursively attempt to place the remaining pieces.
+                        stats_count!(grid_copy_count);
+                        let new_grid_state = place_piece(grid_state.clone(), current_piece, &placement, true)?;
+                        if let Some(mut solution) = recursive_solve(&new_grid_state, remaining_pieces)? {
+                            solution.push(placement);
+                            return Ok(Some(solution));
+                        }
                     }
                 }
             }
