@@ -1,6 +1,6 @@
 use std::fmt;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Polyomino {
     width: u8,
     height: u8,
@@ -74,19 +74,38 @@ impl Polyomino {
     /// This builder function creates a vector of Polyominoes from a string representation of
     /// common tetromino shape letters. Each character in the string is converted to a Polyomino.
     ///
+    /// You can also put a number (2-9) after a shape letter to indicate how many copies of that
+    /// shape to create. For example, "J4TL2" is equivalent to "JJJJTLL"
+    ///
     /// Example:
     /// ```
     /// use tetrosolve::Polyomino;
     /// let pieces = Polyomino::vec_from_str("TJLOZS").unwrap();
+    /// let other_pieces = Polyomino::vec_from_str("J4TL2").unwrap();
     /// ```
     pub fn vec_from_str(s: &str) -> Result<Vec<Self>, ShapeError> {
         if s.is_empty() {
             return Err(ShapeError::EmptyInput);
         }
 
-        s.chars()
-            .map(|c| Self::try_from(c))
-            .collect()
+        let mut result = Vec::new();
+        let mut chars = s.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c.is_ascii_alphabetic() {
+                let shape = Polyomino::try_from(c)?;
+                let mut count = 1;
+                if let Some(&next_c) = chars.peek() {
+                    if next_c.is_ascii_digit() {
+                        count = next_c.to_digit(10).ok_or(ShapeError::UnknownShape)? as usize;
+                        chars.next();
+                    }
+                }
+                for _ in 0..count {
+                    result.push(shape.clone());
+                }
+            }
+        }
+        Ok(result)
     }
 
     /// The area is defined as the number of squares that are set in the bitmask.
@@ -179,6 +198,13 @@ impl fmt::Display for Polyomino {
     }
 }
 
+impl PartialEq for Polyomino {
+    fn eq(&self, other: &Self) -> bool {
+        // Custom because we don't need to compare the rotations vector since it is derived.
+        self.width == other.width && self.height == other.height && self.bitmask == other.bitmask
+    }
+}
+
 
 fn get_unique_rotations(width: u8, height: u8, bitmask: u16) -> Vec<Rotation> {
     let mut unique_rotations = vec![Rotation::R0];
@@ -250,6 +276,35 @@ mod tests {
         assert_eq!(poly.width, 3);
         assert_eq!(poly.height, 2);
         assert_eq!(poly.area(), 4);
+    }
+
+    #[test]
+    fn polyominos_from_str(){
+        let pieces = Polyomino::vec_from_str("TJLOZS").unwrap();
+        let expected_pieces = vec![
+            Polyomino::try_from('T').unwrap(),
+            Polyomino::try_from('J').unwrap(),
+            Polyomino::try_from('L').unwrap(),
+            Polyomino::try_from('O').unwrap(),
+            Polyomino::try_from('Z').unwrap(),
+            Polyomino::try_from('S').unwrap(),
+        ];
+        assert_eq!(pieces, expected_pieces);
+    }
+
+    #[test]
+    fn polyominos_from_str_with_reps(){
+        let pieces = Polyomino::vec_from_str("T4SJ2").unwrap();
+        let expected_pieces = vec![
+            Polyomino::try_from('T').unwrap(),
+            Polyomino::try_from('T').unwrap(),
+            Polyomino::try_from('T').unwrap(),
+            Polyomino::try_from('T').unwrap(),
+            Polyomino::try_from('S').unwrap(),
+            Polyomino::try_from('J').unwrap(),
+            Polyomino::try_from('J').unwrap(),
+        ];
+        assert_eq!(pieces, expected_pieces);
     }
 
     #[test]
