@@ -1,0 +1,20 @@
+[package]
+name = "tetrosolve"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+stats = []
+
+[dependencies]
+clap = "4.6.10"
+
+[dev-dependencies]
+# Enables the stats feature when running tests
+tetrosolve = { path = ".", features = ["stats"] }
+
+[lib]
+
+[[bin]]
+name = "tetrosolve"
+path = "src/main.rs"
