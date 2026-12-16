@@ -1,6 +1,6 @@
 use crate::{grid::{Grid, GridError}, polyomino::{Polyomino, Rotation}, puzzle::Puzzle};
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Copy, Clone)]
 pub struct Placement {
     pub row: u8,
     pub col: u8,
@@ -33,7 +33,7 @@ pub fn solve(puzzle: &Puzzle) -> Option<Solution> {
     }
 
     let grid_state = Grid::new(puzzle.rows(), puzzle.cols(), false);
-    match recursive_solve(&grid_state, &puzzle.pieces()) {
+    match solver_core(&grid_state, &puzzle.pieces()) {
         Ok(Some(mut solution)) => {
             solution.reverse();
             Some(Solution { placements: solution })
@@ -59,7 +59,8 @@ pub fn solution_to_grid(puzzle: &Puzzle, placements: &[Placement]) -> Result<Gri
 /// The return order of the placements is in reverse order of the pieces in the puzzle
 /// (for efficiency when appending to the solution vector). The `solve()` caller must reverse the order
 /// before returning the solution to the user.
-fn recursive_solve(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> Result<Option<Vec<Placement>>, GridError> {
+#[cfg(feature = "recursive-solver")]
+fn solver_core(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> Result<Option<Vec<Placement>>, GridError> {
     let current_piece = &pieces_remaining[0];
     let remaining_pieces = &pieces_remaining[1..];
 
@@ -85,7 +86,7 @@ fn recursive_solve(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> R
                         // Save current grid with piece placed, and recursively attempt to place the remaining pieces.
                         stats_count!(grid_copy_count);
                         let new_grid_state = place_piece(grid_state.clone(), current_piece, &placement, true)?;
-                        if let Some(mut solution) = recursive_solve(&new_grid_state, remaining_pieces)? {
+                        if let Some(mut solution) = solver_core(&new_grid_state, remaining_pieces)? {
                             solution.push(placement);
                             return Ok(Some(solution));
                         }
@@ -97,6 +98,76 @@ fn recursive_solve(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> R
 
     Ok(None)
 }
+
+
+/// Stack solver performs the same algorithm, but uses an explicit stack.
+#[cfg(feature = "stack-solver")]
+fn solver_core(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> Result<Option<Vec<Placement>>, GridError> {
+    let mut grids = vec![grid_state.clone(); pieces_remaining.len()];
+    let mut piece_states = vec![0; pieces_remaining.len()]; // Track the current placement index for each piece
+
+    // Build vector of placements, and a grid
+    let mut search_placements = Vec::new();
+    for piece in pieces_remaining {
+        let mut piece_placements = Vec::new();
+        for rotation in piece.rot_iter() {
+            let rot_rows = piece.rotated_rows(rotation);
+            let rot_cols = piece.rotated_cols(rotation);
+            if rot_cols > grid_state.cols() || rot_rows > grid_state.rows() {
+                continue; // Skip this rotation if it doesn't fit in the grid.
+            }
+            let max_row = grid_state.rows() - rot_rows;
+            let max_col = grid_state.cols() - rot_cols;
+
+            for row in 0..=max_row {
+                for col in 0..=max_col {
+                    piece_placements.push(Placement { row, col, rotation });
+                }
+            }
+        }
+        search_placements.push(piece_placements);
+    }
+
+    let mut current_piece_index = 0;
+    let mut current_placement_index = 0;
+    loop {
+        if current_placement_index >= search_placements[current_piece_index].len() {
+            // No more placements for this piece, backtrack
+            if current_piece_index == 0 {
+                return Ok(None); // No solution found
+            }
+            current_piece_index -= 1;
+            current_placement_index = piece_states[current_piece_index] + 1; // Move to the next placement for the previous piece
+            continue;
+        }
+
+        let placement = search_placements[current_piece_index][current_placement_index];
+        let current_piece = &pieces_remaining[current_piece_index];
+
+        if can_place_piece(&grids[current_piece_index], current_piece, &placement) {
+            piece_states[current_piece_index] = current_placement_index;
+            if current_piece_index == pieces_remaining.len() - 1 {
+                // All pieces placed successfully, return the solution
+                let mut solution = Vec::new();
+                for i in (0..pieces_remaining.len()).rev() {
+                    solution.push(search_placements[i][piece_states[i]]);
+                }
+                return Ok(Some(solution));
+            }
+
+            stats_count!(grid_copy_count);
+            let new_grid = place_piece(grids[current_piece_index].clone(), current_piece, &placement, true)?;
+            grids[current_piece_index + 1] = new_grid;
+
+            current_piece_index += 1;
+            current_placement_index = 0;
+        } else {
+            // Move to the next placement for the current piece
+            current_placement_index += 1;
+        }
+    }
+}
+
 
 /// Iterates through each position in the polynomino, and confirms that the corresponding position in the
 /// grid is empty. If any position is occupied, return false.

@@ -187,6 +187,8 @@ fn puzzle_jjo() {
     let solution = solve(&puzzle).unwrap();
     let stats = stats::snapshot();
 
+    println!("Solution placements: {:?}", solution.placements);
+
     let sol_grid = solution_to_grid(&puzzle, &solution.placements).unwrap();
     println!("Solution Grid:\n{}", sol_grid);
 
@@ -290,8 +292,6 @@ fn puzzle_l4_o_s4() {
     println!("{stats:?}");
 
     assert!(possible_expected_placements.contains(&solution.placements), "Unexpected solution placements: {:?}", solution.placements);
-
-    // TODO: This one took 5,192,697,237 checks (and 19 minutes). Confirm this is expected!
 }
 
 
@@ -536,7 +536,6 @@ fn puzzle_l2_t2_i2_o_z2_s() {
 
 
 #[test]
-#[ignore = "Not tested yet. Takes a long time"]
 fn puzzle_l_j_t4_o2_z2_s2() {
     let puzzle_rows = 8;
     let puzzle_cols = 6;

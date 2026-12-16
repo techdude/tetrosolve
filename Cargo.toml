@@ -4,7 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
+default = ["stack-solver"]
 stats = []
+"recursive-solver" = []
+"stack-solver" = []
 
 [dependencies]
 clap = "4.6.10"
