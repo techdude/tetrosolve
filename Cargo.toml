@@ -1,7 +1,9 @@
 [package]
 name = "tetrosolve"
 version = "0.1.0"
+description = "Simple Tetromino/Polyomino Solver"
 edition = "2024"
+license = "MIT"
 
 [features]
 default = ["stack-solver"]
