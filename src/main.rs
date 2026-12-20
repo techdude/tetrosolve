@@ -1,23 +1,51 @@
-//use std::io::{self, Read};
-
-//use clap::{Arg, Command, value_parser};
-//use tetrosolve::{Config, process_data};
+use clap::{Arg, Command};
+use tetrosolve::{Polyomino, Puzzle, solve, solution_to_grid};
 
 fn main() {
-    println!("Tetrosolve - A Tetris Solver");
-    let grid = tetrosolve::Grid::new(6, 8, false);
-    println!("Grid created with {} rows and {} columns.", grid.rows(), grid.cols());
-    println!("{}", grid);
+    let matches = Command::new("tetrosolve")
+        .version("0.1.0")
+        .author("Caleb Begly <caleb@funand.tech>")
+        .about("A Tetris Solver")
+        .arg(
+            Arg::new("rows")
+                .short('r')
+                .long("rows")
+                .value_name("ROWS")
+                .help("Number of rows in the grid")
+                .required(true)
+                .value_parser(clap::value_parser!(u8))
+        )
+        .arg(
+            Arg::new("cols")
+                .short('c')
+                .long("cols")
+                .value_name("COLS")
+                .help("Number of columns in the grid")
+                .required(true)
+                .value_parser(clap::value_parser!(u8))
+        )
+        .arg(
+            Arg::new("pieces")
+                .short('p')
+                .long("pieces")
+                .value_name("PIECES")
+                .help("String representing the pieces (e.g., 'LLJJJTTIOOZZ')")
+                .required(true)
+                .value_parser(clap::value_parser!(String))
+        )
+        .get_matches();
 
-    let puzzle_rows = 6;
-    let puzzle_cols = 8;
-    let puzzle_pieces = "LLJJJTTIOOZZ";
-    let pieces = tetrosolve::Polyomino::vec_from_str(puzzle_pieces).unwrap();
+    let rows = *matches.get_one::<u8>("rows").unwrap();
+    let cols = *matches.get_one::<u8>("cols").unwrap();
+    let pieces: &str = matches.get_one::<String>("pieces").unwrap();
 
-    let puzzle = tetrosolve::Puzzle::new(puzzle_rows, puzzle_cols, &pieces).expect("Failed to create Puzzle");
-    println!("Puzzle created with {} pieces.", puzzle.pieces().len());
-    println!("{}", puzzle);
+    let pieces = Polyomino::vec_from_str(pieces).unwrap();
+    let puzzle = Puzzle::new(rows, cols, &pieces).unwrap();
 
-    let solution = tetrosolve::solve(&puzzle);
-    println!("Solution: {:?}", solution);
+    let solution = solve(&puzzle).unwrap();
+
+    let sol_grid = solution_to_grid(&puzzle, &solution.placements).unwrap();
+    println!("Solution:\n{}", sol_grid);
+
+    println!("Placements: {:?}", solution.placements);
 }
