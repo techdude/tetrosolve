@@ -41,7 +41,8 @@ cargo add tetrosolve
 ```
 
 ### Build the docs
-You can build the full documentation and review:
+Full docs are available [here](https://docs.rs/tetrosolve/0.1.0).
+You can also build the full documentation and review:
 ```
 cargo doc --open -p tetrosolve
 ```
