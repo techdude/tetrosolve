@@ -33,8 +33,35 @@ Solution:
 The pieces definition use the regular tetris letter names, and you can optionally put replication numbers afterwards to specify how many of that piece are available.
 
 ## Library
-To use the tetrosolve library in your own projects, you can review the library documentation.
+### Add to your project
+To use the tetrosolve library in your own projects:
 
 ```
-cargo doc
+cargo add tetrosolve
+```
+
+### Build the docs
+You can build the full documentation and review:
+```
+cargo doc --open -p tetrosolve
+```
+
+### Simple Example:
+```rust
+use tetrosolve::{Polyomino, Puzzle, solve, solution_to_grid}
+
+let puzzle_rows = 6;
+let puzzle_cols = 6;
+let pieces = Polyomino::vec_from_str("L4OS4").unwrap();
+let puzzle = Puzzle::new(puzzle_rows, puzzle_cols, &pieces).unwrap();
+let solution = solve(&puzzle).unwrap();
+
+// Placements are available in a vector
+for (i, placement) in solution.placements.iter().enumerate() {
+    println!("Piece {} placed at row {}, col {}, rotation {:?}", i, placement.row, placement.col, placement.rotation);
+}
+
+// You can also print the solution grid the same way the CLI does
+let sol_grid = solution_to_grid(&puzzle, &solution.placements).unwrap();
+println!("Solution:\n{}", sol_grid);
 ```
