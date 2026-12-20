@@ -537,6 +537,9 @@ fn puzzle_l2_t2_i2_o_z2_s() {
 
 #[test]
 fn puzzle_l_j_t4_o2_z2_s2() {
+    #[cfg(debug_assertions)]
+    eprintln!("WARNING: This integration test is very slow. Running with `--release` is recommended!");
+
     let puzzle_rows = 8;
     let puzzle_cols = 6;
     let pieces = Polyomino::vec_from_str("LJT4O2Z2S2").unwrap();
@@ -545,7 +548,18 @@ fn puzzle_l_j_t4_o2_z2_s2() {
     let possible_expected_placements = vec![
         // This solution list is not exhaustive. Add any other manually checked placements if needed.
         vec![
-            // TODO: Haven't checked yet
+            Placement { row: 0, col: 0, rotation: R0 },
+            Placement { row: 5, col: 2, rotation: R0 },
+            Placement { row: 0, col: 2, rotation: R0 },
+            Placement { row: 3, col: 0, rotation: R0 },
+            Placement { row: 4, col: 0, rotation: R90 },
+            Placement { row: 0, col: 4, rotation: R270 },
+            Placement { row: 4, col: 4, rotation: R0 },
+            Placement { row: 6, col: 4, rotation: R0 },
+            Placement { row: 2, col: 3, rotation: R0 },
+            Placement { row: 3, col: 2, rotation: R90 },
+            Placement { row: 6, col: 0, rotation: R0 },
+            Placement { row: 0, col: 1, rotation: R90 }
         ],
     ];
 
