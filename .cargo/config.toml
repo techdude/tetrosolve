@@ -1,0 +1,10 @@
+# Benchmark Alias Usage:
+# To save a benchmark for a given version:
+# cargo save-baseline "baseline name"
+#
+# To run and compare against a named baseline
+# cargo bench-vs "baseline name"
+
+[alias]
+save-baseline = "bench --features bench -- --save-baseline"
+bench-vs = "bench --features bench -- --baseline"
