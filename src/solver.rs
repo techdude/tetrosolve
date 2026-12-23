@@ -169,6 +169,8 @@ fn solver_core(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> Resul
 }
 
 
+
+
 /// Iterates through each position in the polynomino, and confirms that the corresponding position in the
 /// grid is empty. If any position is occupied, return false.
 fn can_place_piece(grid_state: &Grid<bool>, piece: &Polyomino, placement: &Placement) -> bool {
@@ -190,6 +192,13 @@ fn can_place_piece(grid_state: &Grid<bool>, piece: &Polyomino, placement: &Place
     }
     // If there are no conflicts, then the piece can be placed here.
     true
+}
+
+#[cfg(feature = "bench")]
+#[doc(hidden)]
+// Public wrapper just for benchmarking.
+pub fn _bench_can_place_piece(grid_state: &Grid<bool>, piece: &Polyomino, placement: &Placement) -> bool {
+    can_place_piece(grid_state, piece, placement)
 }
 
 fn place_piece<T: Copy>(mut grid_state: Grid<T>, piece: &Polyomino, placement: &Placement, value: T) -> Result<Grid<T>, GridError> {

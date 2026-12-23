@@ -1,6 +1,6 @@
 [package]
 name = "tetrosolve"
-version = "0.1.0"
+version = "0.1.1"
 description = "Simple Tetromino/Polyomino Solver"
 edition = "2024"
 license = "MIT"
@@ -8,18 +8,27 @@ license = "MIT"
 [features]
 default = ["stack-solver"]
 stats = []
+bench = []
 "recursive-solver" = []
 "stack-solver" = []
 
 [dependencies]
 clap = "4.6.10"
+criterion = "0.8.2"
 
 [dev-dependencies]
 # Enables the stats feature when running tests
 tetrosolve = { path = ".", features = ["stats"] }
 
 [lib]
+bench = false
 
 [[bin]]
 name = "tetrosolve"
 path = "src/main.rs"
+bench = false
+
+[[bench]]
+name = "benchmarks"
+harness = false
+required-features = ["bench"]

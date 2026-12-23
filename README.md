@@ -66,3 +66,22 @@ for (i, placement) in solution.placements.iter().enumerate() {
 let sol_grid = solution_to_grid(&puzzle, &solution.placements).unwrap();
 println!("Solution:\n{}", sol_grid);
 ```
+
+## Benchmarking
+
+The library uses criterion for microbenchmarking.
+
+To save a baseline for comparison:
+```
+cargo save-baseline "before"
+```
+
+To run comparison against a baseline:
+```
+cargo bench-vs "before"
+```
+
+Compare two baselines:
+```
+cargo bench --features bench -- --load-baseline "after" --baseline "before"
+```
