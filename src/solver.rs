@@ -169,13 +169,12 @@ fn solver_core(grid_state: &Grid<bool>, pieces_remaining: &[Polyomino]) -> Resul
 }
 
 
-
-
 /// Iterates through each position in the polynomino, and confirms that the corresponding position in the
 /// grid is empty. If any position is occupied, return false.
+#[inline(always)]
 fn can_place_piece(grid_state: &Grid<bool>, piece: &Polyomino, placement: &Placement) -> bool {
     stats_count!(can_place_piece_count);
-    for (row_offset, col_offset) in piece.squares(placement.rotation) {
+    for &(row_offset, col_offset) in piece.squares(placement.rotation) {
         let row = placement.row + row_offset;
         let col = placement.col + col_offset;
 
@@ -194,6 +193,7 @@ fn can_place_piece(grid_state: &Grid<bool>, piece: &Polyomino, placement: &Place
     true
 }
 
+
 #[cfg(feature = "bench")]
 #[doc(hidden)]
 // Public wrapper just for benchmarking.
@@ -202,7 +202,7 @@ pub fn _bench_can_place_piece(grid_state: &Grid<bool>, piece: &Polyomino, placem
 }
 
 fn place_piece<T: Copy>(mut grid_state: Grid<T>, piece: &Polyomino, placement: &Placement, value: T) -> Result<Grid<T>, GridError> {
-    for (row_offset, col_offset) in piece.squares(placement.rotation) {
+    for &(row_offset, col_offset) in piece.squares(placement.rotation) {
         let row = placement.row + row_offset;
         let col = placement.col + col_offset;
         grid_state.set(row, col, value)?;

@@ -6,6 +6,7 @@ pub struct Polyomino {
     height: u8,
     bitmask: u16,
     rotations: Vec<Rotation>,
+    squares_cache: [Vec<(u8, u8)>; 4],
 }
 
 /// These are the only valid rotations for a polyomino.
@@ -45,9 +46,15 @@ impl Polyomino {
         }
 
         // Builds a list of the unique rotations for this polyomino.
-        let unique_rotations = get_unique_rotations(width, height, bitmask);
+        let unique_rotations = Self::get_unique_rotations(width, height, bitmask);
 
-        Ok(Self { width, height, bitmask, rotations: unique_rotations })
+        // For each rotation, we can precompute the squares
+        let squares_cache = [Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270]
+            .map(|r|
+                Self::compute_squares(width, height, bitmask, r).collect()
+            );
+
+        Ok(Self { width, height, bitmask, rotations: unique_rotations, squares_cache })
     }
 
     /// Provides the number of rows in the polyomino following a specific rotation.
@@ -113,17 +120,19 @@ impl Polyomino {
         self.bitmask.count_ones() as u8
     }
 
+    /// Access cached squares for a given rotation.
+    pub fn squares(&self, rotation: Rotation) -> &[(u8, u8)] {
+        &self.squares_cache[rotation as usize]
+    }
+
     /// Provides iterator for all squares in this polyomino.
     /// Iteration order is identical to R0 rotation, and then a translation is applied to
     /// the coordinates based on the rotation.
-    pub fn squares(&self, rotation: Rotation) -> impl Iterator<Item = (u8, u8)> {
-        let h = self.height;
-        let w = self.width;
-
+    fn compute_squares(w: u8, h: u8, bitmask: u16, rotation: Rotation) -> impl Iterator<Item = (u8, u8)> {
         (0..h).flat_map(move |row| {
             (0..w).filter_map(move |col| {
                 let index = (row * w + col) as usize;
-                if (self.bitmask >> index) & 1 == 1 {
+                if (bitmask >> index) & 1 == 1 {
                     match rotation {
                         Rotation::R0 => Some((row, col)),
                         Rotation::R90 => Some(((w - 1) - col, row)),
@@ -135,6 +144,64 @@ impl Polyomino {
                 }
             })
         })
+    }
+
+    fn get_unique_rotations(width: u8, height: u8, bitmask: u16) -> Vec<Rotation> {
+        let mut unique_rotations = vec![Rotation::R0];
+
+        let r90_bitmask = Self::rotate_bitmask(width, height, bitmask, Rotation::R90);
+        let r180_bitmask = Self::rotate_bitmask(width, height, bitmask, Rotation::R180);
+        let r270_bitmask = Self::rotate_bitmask(width, height, bitmask, Rotation::R270);
+
+        // Check if R0 and R180 are the same
+        if r180_bitmask != bitmask {
+            unique_rotations.push(Rotation::R180);
+        }
+
+        // If square, check if R90 is the same as R0 or R180
+        if width == height && r90_bitmask == bitmask {
+            // R90 is the same as R0 for square polyominoes, so don't add.
+        } else {
+            // R90 is unique, so add it.
+            unique_rotations.push(Rotation::R90);
+        }
+
+        // Check if R270 is unique compared to R90
+        if r270_bitmask != r90_bitmask {
+            unique_rotations.push(Rotation::R270);
+        }
+
+        unique_rotations
+    }
+
+
+    fn rotate_bitmask(width: u8, height: u8, bitmask: u16, rotation: Rotation) -> u16 {
+        let mut rotated_bitmask = 0;
+
+        let new_width = match rotation {
+            Rotation::R0 | Rotation::R180 => width,
+            Rotation::R90 | Rotation::R270 => height,
+        };
+
+        for row in 0..height {
+            for col in 0..width {
+                let index = (row * width + col) as usize;
+
+                if ((bitmask >> index) & 1) == 1 {
+                    let (new_row, new_col) = match rotation {
+                        Rotation::R0 => (row, col),
+                        Rotation::R90 => ((width - 1) - col, row),
+                        Rotation::R180 => ((height - 1) - row, (width - 1) - col),
+                        Rotation::R270 => (col, (height - 1) - row),
+                    };
+
+                    let new_index = (new_row * new_width + new_col) as usize;
+                    rotated_bitmask |= 1 << new_index;
+                }
+            }
+        }
+
+        rotated_bitmask
     }
 }
 
@@ -206,65 +273,6 @@ impl PartialEq for Polyomino {
 }
 
 
-fn get_unique_rotations(width: u8, height: u8, bitmask: u16) -> Vec<Rotation> {
-    let mut unique_rotations = vec![Rotation::R0];
-
-    let r90_bitmask = rotate_bitmask(width, height, bitmask, Rotation::R90);
-    let r180_bitmask = rotate_bitmask(width, height, bitmask, Rotation::R180);
-    let r270_bitmask = rotate_bitmask(width, height, bitmask, Rotation::R270);
-
-    // Check if R0 and R180 are the same
-    if r180_bitmask != bitmask {
-        unique_rotations.push(Rotation::R180);
-    }
-
-    // If square, check if R90 is the same as R0 or R180
-    if width == height && r90_bitmask == bitmask {
-        // R90 is the same as R0 for square polyominoes, so don't add.
-    } else {
-        // R90 is unique, so add it.
-        unique_rotations.push(Rotation::R90);
-    }
-
-    // Check if R270 is unique compared to R90
-    if r270_bitmask != r90_bitmask {
-        unique_rotations.push(Rotation::R270);
-    }
-
-    unique_rotations
-}
-
-
-fn rotate_bitmask(width: u8, height: u8, bitmask: u16, rotation: Rotation) -> u16 {
-    let mut rotated_bitmask = 0;
-
-    let new_width = match rotation {
-        Rotation::R0 | Rotation::R180 => width,
-        Rotation::R90 | Rotation::R270 => height,
-    };
-
-    for row in 0..height {
-        for col in 0..width {
-            let index = (row * width + col) as usize;
-
-            if ((bitmask >> index) & 1) == 1 {
-                let (new_row, new_col) = match rotation {
-                    Rotation::R0 => (row, col),
-                    Rotation::R90 => ((width - 1) - col, row),
-                    Rotation::R180 => ((height - 1) - row, (width - 1) - col),
-                    Rotation::R270 => (col, (height - 1) - row),
-                };
-
-                let new_index = (new_row * new_width + new_col) as usize;
-                rotated_bitmask |= 1 << new_index;
-            }
-        }
-    }
-
-    rotated_bitmask
-}
-
-
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
@@ -316,7 +324,7 @@ mod tests {
         // ■ □
         // ■ ■
         let expected: HashSet<(u8, u8)> = vec![(0, 0), (1, 0), (2, 0), (2, 1)].into_iter().collect();
-        let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R0).collect();
+        let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R0).iter().copied().collect();
         assert_eq!(squares, expected);
     }
 
@@ -328,7 +336,7 @@ mod tests {
         // □ □ ■
         // ■ ■ ■
         let expected: HashSet<(u8, u8)> = vec![(0, 2), (1, 0), (1, 1), (1, 2)].into_iter().collect();
-        let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R90).collect();
+        let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R90).iter().copied().collect();
         assert_eq!(squares, expected);
     }
 
@@ -341,7 +349,7 @@ mod tests {
         // □ ■
         // □ ■
         let expected: HashSet<(u8, u8)> = vec![(0, 0), (0, 1), (1, 1), (2, 1)].into_iter().collect();
-        let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R180).collect();
+        let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R180).iter().copied().collect();
         assert_eq!(squares, expected);
     }
 
@@ -353,7 +361,7 @@ mod tests {
         // ■ ■ ■
         // ■ □ □
         let expected: HashSet<(u8, u8)> = vec![(0, 0), (0, 1), (0, 2), (1, 0)].into_iter().collect();
-        let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R270).collect();
+        let squares: HashSet<(u8, u8)> = poly.squares(Rotation::R270).iter().copied().collect();
         assert_eq!(squares, expected);
     }
 
